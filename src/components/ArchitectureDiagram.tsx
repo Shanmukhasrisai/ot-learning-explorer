@@ -1,24 +1,54 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, type Edge, type Node, type NodeProps, Handle, Position } from "@xyflow/react";
+import { Background, Controls, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowDown, ArrowRight, ShieldCheck, X } from "lucide-react";
-import { architectureEdges, architectureNodes, levels, type ArchitectureNode } from "@/data/otArchitectureData";
+import "./ArchitectureInspector.css";
+import { ArrowRight, ShieldCheck, X } from "lucide-react";
+import { edgeDetailsMap, initialEdges, initialNodes, levels, otNodeDetailsMap, type OTNodeDetails } from "@/data/otArchitectureData";
 
-function OTNode({ data }: NodeProps<Node<ArchitectureNode>>) {
-  return <div className="flow-node" style={{ borderColor: data.color }}><Handle type="target" position={Position.Left} /><span className="flow-node-dot" style={{ background: data.color }} /><div><strong>{data.label}</strong><small>{data.subtitle}</small></div><Handle type="source" position={Position.Right} /></div>;
+function OTNode({ data }: NodeProps<Node<OTNodeDetails>>) {
+  const color: Record<string, string> = { "Enterprise/IT": "#8797ad", DMZ: "#a391e7", Operations: "#42a5a0", Control: "#d77461", Field: "#6aa776" };
+  return <div className="flow-node" style={{ borderColor: color[data.category] }}>
+    <Handle type="target" position={Position.Left} />
+    <span className="flow-node-dot" style={{ background: color[data.category] }} />
+    <div><strong>{data.label}</strong><small>{data.purdueLevel} · {data.category}</small></div>
+    <Handle type="source" position={Position.Right} />
+  </div>;
 }
-const nodeTypes = { ot: OTNode };
+const nodeTypes = { otNode: OTNode };
 
 function DiagramCanvas() {
-  const [selected, setSelected] = useState<ArchitectureNode | null>(null);
-  const [selectedEdge, setSelectedEdge] = useState<(typeof architectureEdges)[number] | null>(null);
-  const nodes: Node<ArchitectureNode>[] = useMemo(() => architectureNodes.map((node) => ({ id: node.id, type: "ot", position: { x: node.x, y: node.y }, data: node })), []);
-  const edges: Edge[] = useMemo(() => architectureEdges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target, label: edge.label, type: "smoothstep", animated: edge.animated, style: { stroke: "#7b8b9b", strokeWidth: 1.5 }, labelStyle: { fill: "#8493a3", fontSize: 10 }, labelBgStyle: { fill: "#111a22", fillOpacity: 0.96 }, labelBgPadding: [5, 3] })), []);
-  const onNodeClick = useCallback((_: React.MouseEvent, node: Node<ArchitectureNode>) => { setSelected(node.data); setSelectedEdge(null); }, []);
-  const onEdgeClick = useCallback((_: React.MouseEvent, edge: Edge) => { setSelected(null); setSelectedEdge(architectureEdges.find((item) => item.id === edge.id) ?? null); }, []);
-  return <div className="diagram-wrap"><div className="diagram-topline"><div><span className="live-dot" /> PURDUE ENTERPRISE REFERENCE MODEL</div><span>SELECT A NODE OR CONNECTION TO EXPLORE</span></div><div className="diagram-canvas"><div className="level-rail" aria-hidden="true">{levels.map((item) => <div key={item.level} className="level-mark"><b style={{ color: item.color }}>L{item.level}</b><span>{item.name}</span></div>)}</div><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={onNodeClick} onEdgeClick={onEdgeClick} fitView fitViewOptions={{ padding: 0.18 }} minZoom={0.45} maxZoom={1.6} proOptions={{ hideAttribution: true }}><Background color="#26323c" gap={22} size={1} /><Controls showInteractive={false} /><MiniMap nodeColor={(node) => (node.data as ArchitectureNode).color} maskColor="rgba(9, 15, 20, .78)" /></ReactFlow></div>{(selected || selectedEdge) && <aside className="inspector"><button className="inspector-close" aria-label="Close details" onClick={() => { setSelected(null); setSelectedEdge(null); }}><X size={16} /></button>{selected ? <><div className="eyebrow">PURDUE LEVEL {selected.level}</div><h3>{selected.label}</h3><p>{selected.description}</p><div className="inspector-examples">{selected.examples.map((item) => <span key={item}>{item}</span>)}</div></> : selectedEdge ? <><div className="eyebrow">DATA FLOW</div><h3>{selectedEdge.label}</h3><p>{selectedEdge.description}</p><span className="flow-direction">{selectedEdge.source.toUpperCase()} <ArrowRight size={14} /> {selectedEdge.target.toUpperCase()}</span></> : null}</aside>}<div className="diagram-legend"><span><i className="legend-line" /> Typical information flow</span><span><ShieldCheck size={14} /> Zones should be segmented</span></div></div>;
+  const [selected, setSelected] = useState<OTNodeDetails | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const onNodeClick = useCallback((_: React.MouseEvent, node: Node<OTNodeDetails>) => { setSelected(node.data); setSelectedEdge(null); }, []);
+  const onEdgeClick = useCallback((_: React.MouseEvent, edge: Edge) => { setSelected(null); setSelectedEdge(edge.id); }, []);
+  const edgeDetail = selectedEdge ? edgeDetailsMap[selectedEdge] : null;
+  const nodes = useMemo(() => initialNodes, []);
+  const edges = useMemo(() => initialEdges, []);
+  return <div className="diagram-wrap ot-atlas-diagram">
+    <div className="diagram-topline"><div><span className="live-dot" /> PURDUE-INSPIRED OT REFERENCE MODEL</div><span>SELECT A NODE OR CONNECTION TO EXPLORE</span></div>
+    <div className="diagram-canvas ot-atlas-canvas">
+      <div className="level-rail" aria-hidden="true">{levels.map((item) => <div key={item.level} className="level-mark"><b style={{ color: item.color }}>L{item.level}</b><span>{item.name}</span></div>)}</div>
+      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={onNodeClick} onEdgeClick={onEdgeClick} fitView fitViewOptions={{ padding: 0.12 }} minZoom={0.25} maxZoom={1.5} proOptions={{ hideAttribution: true }}>
+        <Background color="#26323c" gap={22} size={1} /><Controls showInteractive={false} /><MiniMap nodeColor={(node) => { const detail = node.data as OTNodeDetails; return ({ "Enterprise/IT": "#8797ad", DMZ: "#a391e7", Operations: "#42a5a0", Control: "#d77461", Field: "#6aa776" })[detail.category] ?? "#8797ad"; }} maskColor="rgba(9, 15, 20, .78)" />
+      </ReactFlow>
+    </div>
+    {(selected || edgeDetail) && <aside className="inspector ot-detail-inspector">
+      <button className="inspector-close" aria-label="Close details" onClick={() => { setSelected(null); setSelectedEdge(null); }}><X size={16} /></button>
+      {selected ? <>
+        <div className="eyebrow">{selected.purdueLevel} · {selected.category}</div><h3>{selected.label}</h3>
+        <p className="ot-short-def">{selected.shortDef}</p><p>{selected.fullExplanation}</p>
+        <div className="ot-example"><strong>IN PRACTICE</strong><span>{selected.realWorldExample}</span></div>
+        <div className="inspector-examples">{selected.protocols.map((protocol) => <span key={protocol}>{protocol}</span>)}</div>
+        <div className="ot-code-heading"><strong>{selected.codeTitle}</strong></div><pre className="ot-code"><code>{selected.codeSample}</code></pre>
+      </> : edgeDetail ? <>
+        <div className="eyebrow">CONNECTION · {edgeDetail.protocol}</div><h3>{edgeDetail.source} <ArrowRight size={15} /> {edgeDetail.target}</h3>
+        <p className="ot-short-def">{edgeDetail.summary}</p><p>{edgeDetail.mechanism}</p>
+        <div className="ot-edge-note"><ShieldCheck size={15} /> Illustrative reference only. Confirm approved data flows and controls for the actual site.</div>
+      </> : null}
+    </aside>}
+    <div className="diagram-legend"><span><i className="legend-line" /> Typical information flow</span><span><ShieldCheck size={14} /> Illustrative model · not a deployment blueprint</span></div>
+  </div>;
 }
-
 export default function ArchitectureDiagram() { return <ReactFlowProvider><DiagramCanvas /></ReactFlowProvider>; }
