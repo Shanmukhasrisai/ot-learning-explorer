@@ -5,9 +5,11 @@ import { Background, Controls, Handle, MiniMap, Position, ReactFlow, ReactFlowPr
 import "@xyflow/react/dist/style.css";
 import "./ArchitectureInspector.css";
 import { ArrowRight, ShieldCheck, X } from "lucide-react";
-import { edgeDetailsMap, initialEdges, initialNodes, levels, otNodeDetailsMap, type OTNodeDetails } from "@/data/otArchitectureData";
+import { edgeDetailsMap, initialEdges, initialNodes, levels, type OTNodeDetails } from "@/data/otArchitectureData";
 
-function OTNode({ data }: NodeProps<Node<OTNodeDetails>>) {
+type OTFlowNode = Node<OTNodeDetails, "otNode">;
+
+function OTNode({ data }: NodeProps<OTFlowNode>) {
   const color: Record<string, string> = { "Enterprise/IT": "#8797ad", DMZ: "#a391e7", Operations: "#42a5a0", Control: "#d77461", Field: "#6aa776" };
   return <div className="flow-node" style={{ borderColor: color[data.category] }}>
     <Handle type="target" position={Position.Left} />
@@ -21,7 +23,7 @@ const nodeTypes = { otNode: OTNode };
 function DiagramCanvas() {
   const [selected, setSelected] = useState<OTNodeDetails | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
-  const onNodeClick = useCallback((_: React.MouseEvent, node: Node<OTNodeDetails>) => { setSelected(node.data); setSelectedEdge(null); }, []);
+  const onNodeClick = useCallback((_: React.MouseEvent, node: OTFlowNode) => { setSelected(node.data); setSelectedEdge(null); }, []);
   const onEdgeClick = useCallback((_: React.MouseEvent, edge: Edge) => { setSelected(null); setSelectedEdge(edge.id); }, []);
   const edgeDetail = selectedEdge ? edgeDetailsMap[selectedEdge] : null;
   const nodes = useMemo(() => initialNodes, []);
@@ -30,7 +32,7 @@ function DiagramCanvas() {
     <div className="diagram-topline"><div><span className="live-dot" /> PURDUE-INSPIRED OT REFERENCE MODEL</div><span>SELECT A NODE OR CONNECTION TO EXPLORE</span></div>
     <div className="diagram-canvas ot-atlas-canvas">
       <div className="level-rail" aria-hidden="true">{levels.map((item) => <div key={item.level} className="level-mark"><b style={{ color: item.color }}>L{item.level}</b><span>{item.name}</span></div>)}</div>
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={onNodeClick} onEdgeClick={onEdgeClick} fitView fitViewOptions={{ padding: 0.12 }} minZoom={0.25} maxZoom={1.5} proOptions={{ hideAttribution: true }}>
+      <ReactFlow<OTFlowNode, Edge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={onNodeClick} onEdgeClick={onEdgeClick} fitView fitViewOptions={{ padding: 0.12 }} minZoom={0.25} maxZoom={1.5} proOptions={{ hideAttribution: true }}>
         <Background color="#26323c" gap={22} size={1} /><Controls showInteractive={false} /><MiniMap nodeColor={(node) => { const detail = node.data as OTNodeDetails; return ({ "Enterprise/IT": "#8797ad", DMZ: "#a391e7", Operations: "#42a5a0", Control: "#d77461", Field: "#6aa776" })[detail.category] ?? "#8797ad"; }} maskColor="rgba(9, 15, 20, .78)" />
       </ReactFlow>
     </div>

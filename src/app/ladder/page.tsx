@@ -1,9 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, ChevronDown, ChevronUp, Clock3, RotateCcw, ToggleLeft, ToggleRight, Zap } from "lucide-react";
-
-type Contact = { id: string; label: string; kind: "input" | "output" | "timer" };
+import { ArrowRight, Check, Clock3, RotateCcw, ToggleLeft, ToggleRight, Zap } from "lucide-react";
 
 export default function LadderPage() {
   const [start, setStart] = useState(false);
@@ -13,13 +11,6 @@ export default function LadderPage() {
   const rung1 = start || (!stop && elapsed);
   const rung2 = rung1;
   const rung3 = rung1 && elapsed;
-  const contacts: Contact[] = [
-    { id: "start", label: "START", kind: "input" },
-    { id: "stop", label: "STOP", kind: "input" },
-    { id: "seal", label: "MOTOR", kind: "output" },
-    { id: "timer", label: "TON T1", kind: "timer" },
-    { id: "done", label: "T1.DN", kind: "output" },
-  ];
   const reset = () => { setStart(false); setStop(false); setElapsed(false); };
   const toggleStart = () => { if (!start && stop) setStop(false); setStart(!start); };
   const flow = (active: boolean) => active ? "wire live" : "wire";

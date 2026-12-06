@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, ChevronDown, Search, ShieldAlert, X } from "lucide-react";
+import { ArrowRight, Check, Search, ShieldAlert, X } from "lucide-react";
 import { protocols } from "@/data/protocolsData";
 
 const filters = ["All", "Fieldbus", "Industrial Ethernet", "Platform independent", "Utility protocol", "Publish / subscribe", "CIP over Ethernet"];
