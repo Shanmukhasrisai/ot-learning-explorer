@@ -1,164 +1,108 @@
 "use client";
-import { useState, useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Activity, Terminal, ShieldAlert, CheckCircle, ArrowLeft } from "lucide-react";
-import { labsData, LabSector } from "@/data/labsData";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { labsData, type LabSector, type Values } from "@/data/labsData";
+import { loadProgress, saveProgress, type Progress } from "@/data/progress";
 
-export default function LabSimulation() {
+const card = "rounded border border-slate-800 bg-[#161b22] p-3";
+const button = "rounded bg-blue-600 px-3 py-1 text-xs font-bold text-white";
+const defaults = (lab: LabSector): Values => Object.fromEntries(Object.entries(lab.registers).map(([k, r]) => [k, r.initial]));
+
+export default function LabPage() {
   const { id } = useParams();
-  const router = useRouter();
   const lab = labsData.find((l) => l.id === id);
+  return lab ? <Range key={lab.id} lab={lab} /> : <main className="p-8">Lab not found. <Link href="/labs">Back to labs</Link></main>;
+}
 
-  const [logs, setLogs] = useState<string[]>(["SYSTEM INITIALIZED...", "CONNECTION ESTABLISHED TO " + (lab?.name || "UNKNOWN")]);
+function Range({ lab }: { lab: LabSector }) {
+  const [values, setValues] = useState(() => defaults(lab));
+  const [logs, setLogs] = useState([`Connected to ${lab.name} (simulated). Type help.`]);
   const [input, setInput] = useState("");
-  const [registers, setRegisters] = useState(lab?.initialRegisters || {});
-  const [isSecured, setIsSecured] = useState(false);
-  const [flagInput, setFlagInput] = useState("");
+  const [flag, setFlag] = useState("");
+  const [message, setMessage] = useState("");
+  const [dmz, setDmz] = useState(false);
+  const [saved, setSaved] = useState<Progress[string]>({});
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => setSaved(loadProgress()[lab.id] ?? {}), [lab.id]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [logs]);
 
-  if (!lab) return <div className="bg-[#0d1117] h-screen text-white flex items-center justify-center">Lab not found.</div>;
+  const tiles = lab.telemetry(values);
+  const alarms = tiles.filter((t) => t.alarm);
+  const record = (patch: Progress[string]) => { saveProgress(lab.id, patch); setSaved((s) => ({ ...s, ...patch })); };
+  const find = (name = "") => Object.keys(lab.registers).find((k) => k.toLowerCase() === name.toLowerCase());
 
-  const handleCommand = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cmd = input.toLowerCase().trim();
-    let response = "";
+  const write = (name?: string, raw?: string) => {
+    const key = find(name);
+    if (!name || !raw) return "Usage: write <reg> <val>";
+    if (!key) return "Invalid register. Try scan.";
+    const r = lab.registers[key];
+    const value = r.options ? raw.toUpperCase() : raw;
+    const num = Number(value);
+    if (r.options ? !r.options.includes(value) : !(num >= r.min! && num <= r.max!))
+      return `Invalid value. Expected ${r.options?.join(" | ") ?? `${r.min} to ${r.max}`}`;
+    if (dmz) return "BLOCKED by DMZ firewall: unauthorized write denied and logged.";
+    setValues((v) => ({ ...v, [key]: value }));
+    const hit = key === lab.goal.reg && (r.options ? value === lab.goal.value : num === Number(lab.goal.value));
+    return `OK: ${key} = ${value}${hit ? `\n*** OBJECTIVE REACHED. FLAG: ${lab.flag} ***\nNow submit it, then defend.` : ""}`;
+  };
 
-    if (cmd === "help") {
-      response = "Available: scan, inspect, read [reg], write [reg] [val], firewall enable-dmz, reset";
-    } else if (cmd === "scan") {
-      response = `Scanning ${lab.protocol}... Found registers: ${Object.keys(registers).join(", ")}`;
-    } else if (cmd.startsWith("inspect")) {
-      response = `Target: ${lab.name}. Hint: ${lab.redTeamHint}`;
-    } else if (cmd.startsWith("read")) {
-      const reg = cmd.split(" ")[1];
-      response = registers[reg] ? `Register ${reg} = ${registers[reg]}` : "Invalid register.";
-    } else if (cmd.startsWith("write")) {
-      const [, reg, val] = cmd.split(" ");
-      if (!reg || !val) {
-        response = "Usage: write [reg] [val]";
-      } else {
-        setRegisters(prev => ({ ...prev, [reg]: val }));
-        response = `Writing ${val} to ${reg}... Success.`;
-        if (reg === lab.solvedRegister && val === lab.targetValue) {
-          response += ` \n*** ACCESS GRANTED. FLAG: ${lab.flag} ***`;
-        }
-      }
-    } else if (cmd === "firewall enable-dmz") {
-      setIsSecured(true);
-      response = "DMZ Firewall enabled. System hardened.";
-      const solved = JSON.parse(localStorage.getItem("ot-labs-solved") || "[]");
-      if (!solved.includes(lab.id)) {
-        localStorage.setItem("ot-labs-solved", JSON.stringify([...solved, lab.id]));
-      }
-    } else if (cmd === "reset") {
-      setRegisters(lab.initialRegisters);
-      setIsSecured(false);
-      response = "System state reset to defaults.";
-    } else {
-      response = `Command not recognized: ${cmd}`;
+  const run = (line: string) => {
+    const [cmd = "", a, b, ...rest] = line.trim().split(/\s+/);
+    switch (cmd.toLowerCase()) {
+      case "help": return "help, scan, inspect, read <reg>, write <reg> <val>, pcap, mitre, firewall enable-dmz, reset";
+      case "scan": return `${lab.protocol}: ${Object.keys(lab.registers).join(", ")}`;
+      case "inspect": return Object.entries(lab.registers).map(([k, r]) => `${k}  ${r.label}  [${r.options?.join("|") ?? `${r.min}-${r.max} ${r.unit ?? ""}`}]`).join("\n");
+      case "read": { const k = find(a); return k ? `${k} = ${values[k]} ${lab.registers[k].unit ?? ""}` : "Invalid register."; }
+      case "write": return rest.length ? "Usage: write <reg> <val>" : write(a, b);
+      case "pcap": return ["SIMULATED CAPTURE", ...lab.pcap].join("\n");
+      case "mitre": return ["MITRE ATT&CK for ICS", ...lab.mitre].join("\n");
+      case "firewall":
+        if (a?.toLowerCase() !== "enable-dmz") return "Usage: firewall enable-dmz";
+        setDmz(true); setValues(defaults(lab)); record({ defended: true });
+        return "DMZ rules enabled. Process restored to safe values; further writes are blocked.";
+      case "reset": setValues(defaults(lab)); setDmz(false); return "Simulation reset. Saved progress kept.";
+      default: return "Unknown command. Type help.";
     }
-
-    setLogs(prev => [...prev, `> ${input}`, response]);
-    setInput("");
   };
 
   return (
-    <main className="h-screen bg-[#0d1117] text-slate-300 flex flex-col">
-      <header className="p-4 border-b border-slate-800 flex justify-between items-center bg-[#161b22]">
-        <button onClick={() => router.push("/labs")} className="flex items-center gap-2 text-sm hover:text-white transition">
-          <ArrowLeft size={16} /> Back to Hub
-        </button>
-        <div className="flex items-center gap-4">
-          <span className={`text-xs font-mono px-2 py-1 rounded border ${isSecured ? 'border-green-500 text-green-500' : 'border-red-500 text-red-500'}`}>
-            {isSecured ? 'STATUS: SECURED' : 'STATUS: VULNERABLE'}
-          </span>
-        </div>
-      </header>
-
-      <div className="flex-1 flex overflow-hidden">
-        {/* Process View */}
-        <div className="w-1/2 border-r border-slate-800 p-8 flex flex-col items-center justify-center bg-slate-900/20 relative overflow-hidden">
-          <div className="absolute inset-0 opacity-10 pointer-events-none bg-[radial-gradient(#3b82f6_1px,transparent_1px)] [background-size:20px_20px]" />
-          
-          <motion.div 
-            animate={{ 
-              scale: isSecured ? 1 : [1, 1.05, 1],
-              opacity: isSecured ? 1 : [0.7, 1, 0.7] 
-            }}
-            transition={{ repeat: Infinity, duration: 2 }}
-            className={`p-12 rounded-full border-4 ${isSecured ? 'border-green-500' : 'border-red-500'} bg-[#0d1117] relative z-10`}
-          >
-            <div className="text-center">
-              <Activity size={64} className={`mx-auto mb-4 ${isSecured ? 'text-green-500' : 'text-red-500'}`} />
-              <h2 className="text-xl font-bold text-white">{lab.name}</h2>
-              <p className="font-mono text-xs text-slate-500">{lab.protocol} Interface</p>
-            </div>
-          </motion.div>
-          
-          <div className="mt-12 grid grid-cols-2 gap-4 w-full max-w-md">
-            {Object.entries(registers).map(([reg, val]) => (
-              <div key={reg} className="p-3 bg-[#161b22] border border-slate-800 rounded flex justify-between font-mono text-xs">
-                <span className="text-slate-500">{reg}</span>
-                <span className="text-blue-400">{val}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Terminal View */}
-        <div className="w-1/2 flex flex-col bg-black font-mono text-sm">
-          <div className="p-2 bg-slate-800 text-xs flex items-center gap-2">
-            <Terminal size={14} /> OT-TERMINAL v1.0.4 - Root Access
-          </div>
-          
-          <div className="flex-1 p-4 overflow-y-auto space-y-2 scrollbar-hide">
-            {logs.map((log, i) => (
-              <div key={i} className={log.startsWith('>') ? 'text-blue-400' : 'text-slate-400'}>
-                {log}
-              </div>
-            ))}
-          </div>
-
-          <form onSubmit={handleCommand} className="p-4 border-t border-slate-800 flex gap-2">
-            <span className="text-green-500">root@ot-lab:~#</span>
-            <input 
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              className="bg-transparent outline-none flex-1 text-white"
-              autoFocus
-              placeholder="type 'help'..."
-            />
-          </form>
-
-          <div className="p-4 bg-[#161b22] border-t border-slate-800">
-            <div className="flex items-center gap-3 mb-3">
-              <ShieldAlert size={18} className="text-yellow-500" />
-              <span className="text-xs uppercase font-bold">Flag Submission</span>
-            </div>
-            <div className="flex gap-2">
-              <input 
-                value={flagInput}
-                onChange={(e) => setFlagInput(e.target.value)}
-                className="bg-black border border-slate-700 rounded px-3 py-1 text-xs flex-1 outline-none focus:border-blue-500"
-                placeholder="OT{...}"
-              />
-              <button 
-                onClick={() => {
-                  if(flagInput === lab.flag) {
-                    setLogs(prev => [...prev, "CORRECT FLAG. SYSTEM ACCESS GRANTED."]);
-                    setFlagInput("");
-                  } else {
-                    setLogs(prev => [...prev, "INVALID FLAG."]);
-                  }
-                }}
-                className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-blue-500 transition"
-              >
-                Submit
-              </button>
-            </div>
-          </div>
-        </div>
+    <main className="min-h-screen bg-[#0d1117] p-4 text-slate-300">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div><Link href="/labs" className="text-xs text-blue-400">← All labs</Link><h1 className="text-xl font-bold text-white">{lab.name} · {lab.protocol}</h1><p className="text-sm">{lab.description}</p></div>
+        <span className={`rounded border px-2 py-1 font-mono text-xs ${dmz ? "border-green-500 text-green-400" : "border-red-500 text-red-400"}`}>LEVEL 3.5 DMZ: {dmz ? "ENFORCING" : "OPEN"}</span>
       </div>
+      <div role="status" className={`mb-3 rounded border p-2 font-mono text-xs ${alarms.length ? "border-red-500 bg-red-950/40 text-red-300" : "border-green-800 text-green-400"}`}>
+        {alarms.length ? `ALARM: ${alarms.map((t) => `${t.label} ${t.value}`).join(" | ")}` : "All process values normal"}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {tiles.map((t) => <div key={t.label} className={`${card} ${t.alarm ? "!border-red-500" : ""}`}>
+              <div className="text-xs uppercase text-slate-500">{t.label}</div>
+              <div className={`font-mono text-lg ${t.alarm ? "text-red-400" : "text-green-400"}`}>{t.value}</div>
+              {t.level !== undefined && <div className="mt-2 h-2 bg-slate-800"><div className={`h-2 ${t.alarm ? "bg-red-500" : "bg-blue-500"}`} style={{ width: `${t.level}%` }} /></div>}
+            </div>)}
+          </div>
+          <details className={card}><summary className="cursor-pointer font-bold">Hints</summary>{lab.hints.map((h, i) => <details key={h} className="mt-2 text-sm"><summary>Hint {i + 1}</summary>{h}</details>)}</details>
+          <form className={card} onSubmit={(e) => { e.preventDefault(); const ok = flag.trim().toLowerCase() === lab.flag.toLowerCase(); if (ok) record({ flag: lab.flag }); setMessage(ok ? "Correct flag: +100" : "Incorrect flag."); }}>
+            <label htmlFor="flag" className="text-sm font-bold">Flag submission</label>
+            <div className="mt-2 flex gap-2"><input id="flag" value={flag} onChange={(e) => setFlag(e.target.value)} placeholder="OT{...}" className="min-w-0 flex-1 rounded border border-slate-700 bg-black px-2 text-sm" /><button className={button}>Submit</button></div>
+            <p className="mt-1 text-xs">{message || (saved.flag ? `Captured: ${saved.flag}` : "Red team: reach the objective to reveal the flag.")}</p>
+            <p className="text-xs">Blue team: {saved.defended ? "defence deployed (+50)" : "run firewall enable-dmz"}</p>
+          </form>
+        </section>
+        <section className="flex h-[30rem] flex-col rounded border border-slate-800 bg-black font-mono text-xs">
+          <div className="flex-1 space-y-2 overflow-y-auto p-3">{logs.map((l, i) => <pre key={i} className="whitespace-pre-wrap break-words">{l}</pre>)}<div ref={end} /></div>
+          <form className="flex gap-2 border-t border-slate-800 p-3" onSubmit={(e) => { e.preventDefault(); if (!input.trim()) return; const out = run(input); setLogs((l) => [...l, `> ${input}`, out]); setInput(""); }}>
+            <span className="text-green-500">ot-lab$</span><input aria-label="Terminal command" value={input} onChange={(e) => setInput(e.target.value)} className="min-w-0 flex-1 bg-transparent text-white outline-none" placeholder="help" />
+          </form>
+        </section>
+      </div>
+      {saved.flag && saved.defended && <section className={`${card} mt-4 !border-green-700`}>
+        <h2 className="font-bold text-white">Post-lab debrief</h2><p className="my-2 text-sm"><b>Root cause:</b> {lab.debrief.cause}</p>
+        <ul className="list-disc pl-5 text-sm">{lab.debrief.fix.map((f) => <li key={f}>{f}</li>)}</ul>
+      </section>}
     </main>
   );
 }

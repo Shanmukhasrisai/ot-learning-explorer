@@ -1,6 +1,6 @@
 import Link from "next/link";
 import ArchitectureDiagram from "@/components/ArchitectureDiagram";
-import { ArrowDown, ArrowDownRight, ArrowRight, BookOpen, Cable, Check, ChevronRight, CircleHelp, Cpu, Layers3, LockKeyhole, Network, Radio, Shield, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowDownRight, ArrowRight, BookOpen, Cable, ChevronRight, CircleHelp, Cpu, Layers3, LockKeyhole, Network, Radio, Shield, Sparkles } from "lucide-react";
 
 const stats = [{ value: "6", label: "Purdue levels" }, { value: "6", label: "Protocol guides" }, { value: "10", label: "Knowledge checks" }];
 const jumpLinks = [

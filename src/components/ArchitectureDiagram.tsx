@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { Background, Controls, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -19,6 +20,7 @@ function OTNode({ data }: NodeProps<OTFlowNode>) {
   </div>;
 }
 const nodeTypes = { otNode: OTNode };
+const relatedLabs: Record<string, string> = { plc: "smart-factory", rtu: "power-substation", dcs: "pipeline-station", scada: "water-plant" };
 
 function DiagramCanvas() {
   const [selected, setSelected] = useState<OTNodeDetails | null>(null);
@@ -40,6 +42,7 @@ function DiagramCanvas() {
       <button className="inspector-close" aria-label="Close details" onClick={() => { setSelected(null); setSelectedEdge(null); }}><X size={16} /></button>
       {selected ? <>
         <div className="eyebrow">{selected.purdueLevel} · {selected.category}</div><h3>{selected.label}</h3>
+        {relatedLabs[selected.id] && <Link className="button button-primary" href={`/labs/${relatedLabs[selected.id]}`}>Launch Related Lab</Link>}
         <p className="ot-short-def">{selected.shortDef}</p><p>{selected.fullExplanation}</p>
         <div className="ot-example"><strong>IN PRACTICE</strong><span>{selected.realWorldExample}</span></div>
         <div className="inspector-examples">{selected.protocols.map((protocol) => <span key={protocol}>{protocol}</span>)}</div>
