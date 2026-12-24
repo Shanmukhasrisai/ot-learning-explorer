@@ -26,7 +26,7 @@ function DiagramCanvas() {
   const onNodeClick = useCallback((_: React.MouseEvent, node: OTFlowNode) => { setSelected(node.data); setSelectedEdge(null); }, []);
   const onEdgeClick = useCallback((_: React.MouseEvent, edge: Edge) => { setSelected(null); setSelectedEdge(edge.id); }, []);
   const edgeDetail = selectedEdge ? edgeDetailsMap[selectedEdge] : null;
-  const nodes = useMemo(() => initialNodes, []);
+  const nodes = useMemo(() => initialNodes as OTFlowNode[], []);
   const edges = useMemo(() => initialEdges, []);
   return <div className="diagram-wrap ot-atlas-diagram">
     <div className="diagram-topline"><div><span className="live-dot" /> PURDUE-INSPIRED OT REFERENCE MODEL</div><span>SELECT A NODE OR CONNECTION TO EXPLORE</span></div>

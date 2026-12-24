@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Terminal, ShieldAlert, CheckCircle, ArrowLeft } from "lucide-react";
+import { Activity, Terminal, ShieldAlert, CheckCircle, ArrowLeft } from "lucide-react";
 import { labsData, LabSector } from "@/data/labsData";
 
 export default function LabSimulation() {
