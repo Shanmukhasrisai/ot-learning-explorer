@@ -26,6 +26,27 @@ function Range({ lab }: { lab: LabSector }) {
   const [saved, setSaved] = useState<Progress[string]>({});
   const [done, setDone] = useState<string[]>([]);
   const lesson = lessons[lab.id];
+  const session = useRef<Promise<string>>(Promise.resolve(""));
+  const busy = useRef(false);
+  const post = async (body: object) => {
+    try {
+      const res = await fetch(`/api/labs/${lab.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return await res.json();
+    } catch { return { error: "Lab service unreachable." }; }
+  };
+  const api = async (body: object) => post({ ...body, session: await session.current });
+  const newSession = () => {
+    session.current = post({ action: "start" }).then((data) => {
+      if (data.error) setMessage(data.error);
+      return data.session ?? "";
+    });
+  };
+  useEffect(() => { newSession(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const submitFlag = async () => {
+    const data = await api({ action: "submit", flag });
+    if (data.correct) record({ flag: flag.trim() });
+    setMessage(data.correct ? (data.awarded ? "Correct flag: +100" : "Correct. Already scored.") : data.error ?? "Incorrect flag.");
+  };
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => setSaved(loadProgress()[lab.id] ?? {}), [lab.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [logs]);
@@ -35,22 +56,17 @@ function Range({ lab }: { lab: LabSector }) {
   const record = (patch: Progress[string]) => { saveProgress(lab.id, patch); setSaved((s) => ({ ...s, ...patch })); };
   const find = (name = "") => Object.keys(lab.registers).find((k) => k.toLowerCase() === name.toLowerCase());
 
-  const write = (name?: string, raw?: string) => {
-    const key = find(name);
+  const write = async (name?: string, raw?: string) => {
+    const reg = find(name);
     if (!name || !raw) return "Usage: write <reg> <val>";
-    if (!key) return "Invalid register. Try scan.";
-    const r = lab.registers[key];
-    const value = r.options ? raw.toUpperCase() : raw;
-    const num = Number(value);
-    if (r.options ? !r.options.includes(value) : !(num >= r.min! && num <= r.max!))
-      return `Invalid value. Expected ${r.options?.join(" | ") ?? `${r.min} to ${r.max}`}`;
-    if (dmz) return "BLOCKED by DMZ firewall: unauthorized write denied and logged.";
-    setValues((v) => ({ ...v, [key]: value }));
-    const hit = key === lab.goal.reg && (r.options ? value === lab.goal.value : num === Number(lab.goal.value));
-    return `OK: ${key} = ${value}${hit ? `\n*** OBJECTIVE REACHED. FLAG: ${lab.flag} ***\nNow submit it, then defend.` : ""}`;
+    if (!reg) return "Invalid register. Try scan.";
+    const data = await api({ action: "write", reg, value: raw });
+    if (data.error) return data.error.startsWith("BLOCKED") ? data.error : `Invalid request: ${data.error}`;
+    setValues(data.values);
+    return `OK: ${reg} = ${data.value}${data.flag ? `\n*** OBJECTIVE REACHED ***\nFLAG: ${data.flag}\nSubmit it, then defend.` : ""}`;
   };
 
-  const run = (line: string) => {
+  const run = async (line: string): Promise<string> => {
     const [cmd = "", a, b, ...rest] = line.trim().split(/\s+/);
     switch (cmd.toLowerCase()) {
       case "help": return "help, scan, inspect, read <reg>, write <reg> <val>, pcap, mitre, firewall enable-dmz, reset";
@@ -62,17 +78,23 @@ function Range({ lab }: { lab: LabSector }) {
       case "mitre": return ["MITRE ATT&CK for ICS", ...lab.mitre].join("\n");
       case "firewall":
         if (a?.toLowerCase() !== "enable-dmz") return "Usage: firewall enable-dmz";
-        setDmz(true); setValues(defaults(lab)); record({ defended: true });
+        {
+        const data = await api({ action: "firewall" });
+        if (data.error) return `Invalid request: ${data.error}`;
+        setDmz(true); setValues(data.values); record({ defended: true });
+        }
         return "DMZ rules enabled. Process restored to safe values; further writes are blocked.";
-      case "reset": setValues(defaults(lab)); setDmz(false); setDone([]); return "Simulation reset. Saved progress kept.";
+      case "reset": setValues(defaults(lab)); setDmz(false); setDone([]); newSession(); return "Simulation reset. Saved progress kept.";
       default: return "Unknown command. Type help.";
     }
   };
 
   const next = lesson.steps.findIndex((s) => !done.includes(s.cmd));
-  const submit = (line: string) => {
-    if (!line.trim()) return;
-    const out = run(line);
+  const submit = async (line: string) => {
+    if (!line.trim() || busy.current) return;
+    busy.current = true;
+    const out = await run(line);
+    busy.current = false;
     const typed = line.trim().replace(/\s+/g, " ").toLowerCase();
     if (!/^(BLOCKED|Invalid|Unknown|Usage)/.test(out)) setDone((d) => [...d, ...lesson.steps.filter((s) => s.cmd.toLowerCase() === typed).map((s) => s.cmd)]);
     setLogs((l) => [...l, `> ${line}`, out]);
@@ -109,7 +131,7 @@ function Range({ lab }: { lab: LabSector }) {
             </div>)}
           </div>
           <details className={card}><summary className="cursor-pointer font-bold">Hints</summary>{lab.hints.map((h, i) => <details key={h} className="mt-2 text-sm"><summary>Hint {i + 1}</summary>{h}</details>)}</details>
-          <form className={card} onSubmit={(e) => { e.preventDefault(); const ok = flag.trim().toLowerCase() === lab.flag.toLowerCase(); if (ok) record({ flag: lab.flag }); setMessage(ok ? "Correct flag: +100" : "Incorrect flag."); }}>
+          <form className={card} onSubmit={(e) => { e.preventDefault(); void submitFlag(); }}>
             <label htmlFor="flag" className="text-sm font-bold">Flag submission</label>
             <div className="mt-2 flex gap-2"><input id="flag" value={flag} onChange={(e) => setFlag(e.target.value)} placeholder="OT{...}" className="min-w-0 flex-1 rounded border border-slate-700 bg-black px-2 text-sm" /><button className={button}>Submit</button></div>
             <p className="mt-1 text-xs">{message || (saved.flag ? `Captured: ${saved.flag}` : "Red team: reach the objective to reveal the flag.")}</p>
@@ -118,7 +140,7 @@ function Range({ lab }: { lab: LabSector }) {
         </section>
         <section className="flex h-[30rem] flex-col rounded border border-slate-800 bg-black font-mono text-xs">
           <div className="flex-1 space-y-2 overflow-y-auto p-3">{logs.map((l, i) => <pre key={i} className="whitespace-pre-wrap break-words">{l}</pre>)}<div ref={end} /></div>
-          <form className="flex gap-2 border-t border-slate-800 p-3" onSubmit={(e) => { e.preventDefault(); submit(input); }}>
+          <form className="flex gap-2 border-t border-slate-800 p-3" onSubmit={(e) => { e.preventDefault(); void submit(input); }}>
             <span className="text-green-500">ot-lab$</span><input aria-label="Terminal command" value={input} onChange={(e) => setInput(e.target.value)} className="min-w-0 flex-1 bg-transparent text-white outline-none" placeholder="Type a command here" />
             <button className={button}>Run</button>
           </form>

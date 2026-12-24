@@ -2,7 +2,7 @@ export type Values = Record<string, string>;
 export type Register = { label: string; unit?: string; initial: string; options?: string[]; min?: number; max?: number };
 export type Tile = { label: string; value: string; alarm?: boolean; level?: number };
 export type LabSector = {
-  id: string; name: string; protocol: string; description: string; flag: string;
+  id: string; name: string; protocol: string; description: string;
   registers: Record<string, Register>; goal: { reg: string; value: string };
   telemetry: (v: Values) => Tile[];
   hints: string[]; pcap: string[]; mitre: string[]; debrief: { cause: string; fix: string[] };
@@ -11,7 +11,7 @@ const n = Number;
 
 export const labsData: LabSector[] = [
   {
-    id: "water-plant", name: "Water Treatment Plant", protocol: "Modbus TCP", flag: "OT{h2o_flow_secured}",
+    id: "water-plant", name: "Water Treatment Plant", protocol: "Modbus TCP",
     description: "An unauthenticated PLC controls intake and chlorine dosing. Prove the tank can be overflowed, then contain it.",
     registers: {
       "40001": { label: "Intake valve", initial: "CLOSED", options: ["OPEN", "CLOSED"] },
@@ -35,7 +35,7 @@ export const labsData: LabSector[] = [
     debrief: { cause: "Classic Modbus TCP has no authentication, so any host that reaches port 502 can change setpoints and alarm limits.", fix: ["IEC 62443 FR5: put the PLC in its own zone and allow writes only from approved Level 2 hosts.", "FR1/FR2: enforce identity and role-based write access at a gateway or Modbus Security.", "Keep independent hardwired high-level protection at Level 0/1."] },
   },
   {
-    id: "power-substation", name: "Power Grid Substation", protocol: "DNP3", flag: "OT{voltage_stable}",
+    id: "power-substation", name: "Power Grid Substation", protocol: "DNP3",
     description: "A substation outstation accepts breaker commands without Secure Authentication.",
     registers: {
       "BKR_01": { label: "Feeder breaker", initial: "CLOSED", options: ["OPEN", "CLOSED"] },
@@ -59,7 +59,7 @@ export const labsData: LabSector[] = [
     debrief: { cause: "The outstation executed control requests without verifying who sent them.", fix: ["Enable DNP3 Secure Authentication or an authenticated tunnel.", "IEC 62443 FR5: conduit allow-list so only the SCADA master reaches the outstation.", "Alert on control function codes from unexpected sources."] },
   },
   {
-    id: "smart-factory", name: "Smart Factory Line", protocol: "PROFINET / EtherNet/IP", flag: "OT{factory_sync_ok}",
+    id: "smart-factory", name: "Smart Factory Line", protocol: "PROFINET / EtherNet/IP",
     description: "A VFD accepts frequency changes from any device on the flat cell network.",
     registers: {
       "FREQ_01": { label: "VFD frequency", unit: "Hz", initial: "45.0", min: 0, max: 90 },
@@ -81,7 +81,7 @@ export const labsData: LabSector[] = [
     debrief: { cause: "A flat network let an unapproved host change drive parameters, with no limit enforced in the drive.", fix: ["Segment the cell into an IEC 62443 zone with managed switches.", "Set hard frequency limits in the VFD itself.", "Keep the E-STOP hardwired and independent of the network."] },
   },
   {
-    id: "pipeline-station", name: "Oil & Gas Pipeline", protocol: "DCS / OPC UA", flag: "OT{pipeline_sealed}",
+    id: "pipeline-station", name: "Oil & Gas Pipeline", protocol: "DCS / OPC UA",
     description: "An OPC UA endpoint with SecurityMode None is reachable through a weak Level 3.5 DMZ.",
     registers: {
       "COMP_01": { label: "Compressor", initial: "RUNNING", options: ["RUNNING", "STOPPED"] },

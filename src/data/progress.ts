@@ -1,4 +1,4 @@
-export type Progress = Record<string, { flag?: string; defended?: boolean }>;
+export type Progress = Record<string, { flag?: string; defended?: boolean; completedAt?: string }>;
 export const PROGRESS_EVENT = "ot-progress";
 export function loadProgress(): Progress {
   try { return JSON.parse(localStorage.getItem("ot-labs-progress") || "{}") || {}; } catch { return {}; }
@@ -8,6 +8,7 @@ export const score = (p: Progress) => Object.values(p).reduce((s, x) => s + (x.f
 export function saveProgress(id: string, patch: Progress[string]) {
   const p = loadProgress();
   p[id] = { ...p[id], ...patch };
+  if (isSolved(p, id)) p[id].completedAt ??= new Date().toISOString();
   try {
     localStorage.setItem("ot-labs-progress", JSON.stringify(p));
     localStorage.setItem("ot-labs-score", String(score(p)));
