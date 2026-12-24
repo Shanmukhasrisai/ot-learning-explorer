@@ -97,7 +97,7 @@ Operational technology environments have process-specific safety, availability, 
 All labs are **educational mock simulations**. No real protocol traffic is sent.
 
 - `POST /api/labs/<id>` with `action`: `start`, `write`, `firewall`, `submit`. The server holds register state and a random flag per session for 2 hours.
-- Serverless (Vercel) needs a shared Redis store: set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` and `KV_REST_API_TOKEN`). Without them the API returns 503. Local `npm run dev` / `start` uses memory.
+- Runs on localhost only. Sessions are kept in memory and reset when the server restarts.
 - Limits: no user accounts, so browser scores are editable and a new session can be scored again. Lab objectives are visible in client code.
 
 Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.

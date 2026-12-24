@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../src/app/api/labs/[id]/route";
-import { redisStore } from "../src/server/store";
 
 const call = async (id: string, body: object) => {
   const res = await POST(new Request("http://test", { method: "POST", body: JSON.stringify(body) }), { params: { id } });
@@ -46,14 +45,4 @@ test("the firewall is enforced by the server", async () => {
   assert.equal((await call(lab, { action: "firewall", session })).awarded, true);
   assert.equal((await solve(session)).status, 403);
   assert.equal((await call(lab, { action: "firewall", session })).awarded, false);
-});
-test("serverless without a shared store fails closed", async (t) => {
-  process.env.VERCEL = "1";
-  t.after(() => delete process.env.VERCEL);
-  t.mock.method(console, "error", () => {});
-  assert.equal((await call(lab, { action: "start" })).status, 503);
-});
-test("redis adapter parses pipeline replies", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => Response.json([{ result: ["lab", "x"] }]));
-  assert.deepEqual(await redisStore("https://r", "t").get("k"), { lab: "x" });
 });
