@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { labsData, type LabSector, type Values } from "@/data/labsData";
+import { lessons } from "@/data/lessons";
 import { loadProgress, saveProgress, type Progress } from "@/data/progress";
 
 const card = "rounded border border-slate-800 bg-[#161b22] p-3";
@@ -23,6 +24,8 @@ function Range({ lab }: { lab: LabSector }) {
   const [message, setMessage] = useState("");
   const [dmz, setDmz] = useState(false);
   const [saved, setSaved] = useState<Progress[string]>({});
+  const [done, setDone] = useState<string[]>([]);
+  const lesson = lessons[lab.id];
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => setSaved(loadProgress()[lab.id] ?? {}), [lab.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [logs]);
@@ -61,9 +64,19 @@ function Range({ lab }: { lab: LabSector }) {
         if (a?.toLowerCase() !== "enable-dmz") return "Usage: firewall enable-dmz";
         setDmz(true); setValues(defaults(lab)); record({ defended: true });
         return "DMZ rules enabled. Process restored to safe values; further writes are blocked.";
-      case "reset": setValues(defaults(lab)); setDmz(false); return "Simulation reset. Saved progress kept.";
+      case "reset": setValues(defaults(lab)); setDmz(false); setDone([]); return "Simulation reset. Saved progress kept.";
       default: return "Unknown command. Type help.";
     }
+  };
+
+  const next = lesson.steps.findIndex((s) => !done.includes(s.cmd));
+  const submit = (line: string) => {
+    if (!line.trim()) return;
+    const out = run(line);
+    const typed = line.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!/^(BLOCKED|Invalid|Unknown|Usage)/.test(out)) setDone((d) => [...d, ...lesson.steps.filter((s) => s.cmd.toLowerCase() === typed).map((s) => s.cmd)]);
+    setLogs((l) => [...l, `> ${line}`, out]);
+    setInput("");
   };
 
   return (
@@ -75,6 +88,17 @@ function Range({ lab }: { lab: LabSector }) {
       <div role="status" className={`mb-3 rounded border p-2 font-mono text-xs ${alarms.length ? "border-red-500 bg-red-950/40 text-red-300" : "border-green-800 text-green-400"}`}>
         {alarms.length ? `ALARM: ${alarms.map((t) => `${t.label} ${t.value}`).join(" | ")}` : "All process values normal"}
       </div>
+      <section className={`${card} mb-4`}>
+        <h2 className="font-bold text-white">Guided mission · Level {lesson.level}</h2>
+        <p className="my-2 text-sm">{lesson.basics}</p>
+        {next >= 0 ? <div className="text-sm">
+          <p className="text-blue-400">Step {next + 1} of {lesson.steps.length}: {lesson.steps[next].task}</p>
+          <p>Type <code className="rounded bg-black px-1 text-green-400">{lesson.steps[next].cmd}</code> and press Enter.</p>
+        </div> : <p className="text-sm text-green-400">Mission steps complete. Check that your flag is submitted.</p>}
+        <details className="mt-2 text-sm"><summary className="cursor-pointer">What I learned ({lesson.steps.filter((s) => done.includes(s.cmd)).length})</summary>
+          <ul className="list-disc pl-5">{lesson.steps.filter((s) => done.includes(s.cmd)).map((s) => <li key={s.cmd}><b>{s.task}:</b> {s.learn}</li>)}</ul>
+        </details>
+      </section>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -94,8 +118,9 @@ function Range({ lab }: { lab: LabSector }) {
         </section>
         <section className="flex h-[30rem] flex-col rounded border border-slate-800 bg-black font-mono text-xs">
           <div className="flex-1 space-y-2 overflow-y-auto p-3">{logs.map((l, i) => <pre key={i} className="whitespace-pre-wrap break-words">{l}</pre>)}<div ref={end} /></div>
-          <form className="flex gap-2 border-t border-slate-800 p-3" onSubmit={(e) => { e.preventDefault(); if (!input.trim()) return; const out = run(input); setLogs((l) => [...l, `> ${input}`, out]); setInput(""); }}>
-            <span className="text-green-500">ot-lab$</span><input aria-label="Terminal command" value={input} onChange={(e) => setInput(e.target.value)} className="min-w-0 flex-1 bg-transparent text-white outline-none" placeholder="help" />
+          <form className="flex gap-2 border-t border-slate-800 p-3" onSubmit={(e) => { e.preventDefault(); submit(input); }}>
+            <span className="text-green-500">ot-lab$</span><input aria-label="Terminal command" value={input} onChange={(e) => setInput(e.target.value)} className="min-w-0 flex-1 bg-transparent text-white outline-none" placeholder="Type a command here" />
+            <button className={button}>Run</button>
           </form>
         </section>
       </div>

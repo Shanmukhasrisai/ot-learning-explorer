@@ -13,6 +13,7 @@ export default function LabsPage() {
       <div className="mx-auto max-w-5xl">
         <h1 className="text-3xl font-bold text-white">OT/ICS Cyber Range</h1>
         <p className="mb-6">Attack, then defend. All systems are simulated. Solved {labsData.filter((l) => isSolved(progress, l.id)).length}/{labsData.length} · Score {score(progress)}</p>
+        <p className="mb-4 rounded border border-slate-800 bg-[#161b22] p-3 text-sm">New to OT? Do the labs in order: Water, Power, Factory, Pipeline. They teach beginner foundations, not expert skills. Next, study IEC 62443 and the Purdue Model, then practise with Wireshark and OpenPLC on equipment you own. Never test a live system without written permission.</p>
         <div className="grid gap-4 md:grid-cols-2">
           {labsData.map((lab) => <motion.div key={lab.id} whileHover={{ y: -3 }} className="rounded-xl border border-slate-800 bg-[#161b22] p-5">
             <span className="font-mono text-xs text-blue-400">{lab.protocol}</span>
