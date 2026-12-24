@@ -40,6 +40,13 @@ test("success scores once; flags are unique and not transferable", async () => {
   const results = await Promise.all([1, 2].map(() => call(lab, { action: "submit", session: a, flag: fa })));
   assert.deepEqual(results.map((r) => r.awarded).sort(), [false, true]);
 });
+test("the AI lab needs all three conditions", async () => {
+  const session = (await call("ai-copilot", { action: "start" })).session;
+  const write = (reg: string, value: string) => call("ai-copilot", { action: "write", session, reg, value });
+  assert.equal((await write("MAINT_NOTE", "INJECTED")).flag, undefined);
+  assert.equal((await write("AI_MODE", "AUTONOMOUS")).flag, undefined);
+  assert.match((await write("ANOMALY_LIMIT", "100")).flag, /^OT\{/);
+});
 test("the firewall is enforced by the server", async () => {
   const session = await begin();
   assert.equal((await call(lab, { action: "firewall", session })).awarded, true);

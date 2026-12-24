@@ -1,5 +1,17 @@
 # OT Atlas — OT Learning Explorer
 
+## Run it in 3 commands
+
+Needs Git and Node.js 20 or newer.
+
+```bash
+git clone https://github.com/Shanmukhasrisai/ot-learning-explorer.git
+cd ot-learning-explorer
+npm ci && npm run lab
+```
+
+Open http://localhost:3000/labs. Five labs: Water (Modbus TCP), Power (DNP3), Factory (PROFINET / EtherNet/IP), Pipeline (OPC UA) and AI copilot prompt injection. Capture the flag, run `firewall enable-dmz`, then read the debrief. Everything is simulated.
+
 An interactive learning guide to operational technology (OT), Purdue-inspired architecture, industrial protocols, PLC ladder logic, and OT fundamentals. Built with Next.js, TypeScript, React Flow, and a dark, responsive interface.
 
 > **Educational use only.** The examples and simulator are illustrative. They are not engineering instructions, production control designs, or a substitute for site procedures, qualified review, or vendor documentation.

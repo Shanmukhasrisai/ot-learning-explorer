@@ -32,7 +32,9 @@ export async function act(lab: LabSector, body: Record<string, unknown>): Promis
     const valid = r.options ? r.options.includes(next) : /^\d+(\.\d+)?$/.test(next) && Number(next) >= r.min! && Number(next) <= r.max!;
     if (!valid) return fail(400, `Expected ${r.options?.join(" | ") ?? `${r.min} to ${r.max}`}.`);
     if (state.dmz) return fail(403, "BLOCKED by DMZ firewall: unauthorized write denied and logged.");
-    const hit = reg === lab.goal.reg && (r.options ? next === lab.goal.value : Number(next) === Number(lab.goal.value));
+    const after = values(lab, { ...state, [`r:${reg}`]: next });
+    const wanted = { [lab.goal.reg]: lab.goal.value, ...lab.goal.requires };
+    const hit = Object.entries(wanted).every(([k, v]) => (lab.registers[k].options ? after[k] === v : Number(after[k]) === Number(v)));
     await store.set(key, { [`r:${reg}`]: next, ...(hit ? { solved: "1" } : {}) }, expiresAt);
     return ok({ values: values(lab, { ...state, [`r:${reg}`]: next }), value: next, ...(hit || state.solved ? { flag: state.flag } : {}) });
   }

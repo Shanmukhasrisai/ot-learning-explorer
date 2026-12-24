@@ -8,7 +8,8 @@
     "start": "next start -H 127.0.0.1",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/api.test.ts"
+    "test": "tsx --test tests/api.test.ts",
+    "lab": "next build && next start -H 127.0.0.1"
   },
   "dependencies": {
     "@xyflow/react": "^12.3.6",

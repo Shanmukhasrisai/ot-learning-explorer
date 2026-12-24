@@ -45,7 +45,7 @@ function Range({ lab }: { lab: LabSector }) {
   const submitFlag = async () => {
     const data = await api({ action: "submit", flag });
     if (data.correct) record({ flag: flag.trim() });
-    setMessage(data.correct ? (data.awarded ? "Correct flag: +100" : "Correct. Already scored.") : data.error ?? "Incorrect flag.");
+    setMessage(data.correct ? (data.awarded ? "Correct flag: +100. To finish the lab, run firewall enable-dmz." : "Correct. Already scored.") : data.error ?? "Incorrect flag.");
   };
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => setSaved(loadProgress()[lab.id] ?? {}), [lab.id]);
@@ -104,7 +104,7 @@ function Range({ lab }: { lab: LabSector }) {
   return (
     <main className="min-h-screen bg-[#0d1117] p-4 text-slate-300">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div><Link href="/labs" className="text-xs text-blue-400">← All labs</Link><h1 className="text-xl font-bold text-white">{lab.name} · {lab.protocol}</h1><p className="text-sm">{lab.description}</p></div>
+        <div><Link href="/labs" className="text-xs text-blue-400">← All labs</Link><h1 className="text-xl font-bold text-white">{lab.name} · {lab.protocol}</h1><p className="text-sm">{lab.description}</p><p className="text-xs text-amber-300">Real world: {lab.realWorld}</p></div>
         <span className={`rounded border px-2 py-1 font-mono text-xs ${dmz ? "border-green-500 text-green-400" : "border-red-500 text-red-400"}`}>LEVEL 3.5 DMZ: {dmz ? "ENFORCING" : "OPEN"}</span>
       </div>
       <div role="status" className={`mb-3 rounded border p-2 font-mono text-xs ${alarms.length ? "border-red-500 bg-red-950/40 text-red-300" : "border-green-800 text-green-400"}`}>
@@ -147,7 +147,8 @@ function Range({ lab }: { lab: LabSector }) {
         </section>
       </div>
       {saved.flag && saved.defended && <section className={`${card} mt-4 !border-green-700`}>
-        <h2 className="font-bold text-white">Post-lab debrief</h2><p className="my-2 text-sm"><b>Root cause:</b> {lab.debrief.cause}</p>
+        <h2 className="font-bold text-white">✓ Lab solved · Post-lab debrief</h2>
+        <button type="button" className={`${button} mt-2`} onClick={() => navigator.clipboard.writeText(`I solved "${lab.name}" in OT Atlas, a simulated OT/ICS cyber range: attack, defend, debrief. https://github.com/Shanmukhasrisai/ot-learning-explorer #OTSecurity #ICS #IEC62443`).then(() => setMessage("Result copied. Paste it into LinkedIn."))}>Copy result for LinkedIn</button><p className="my-2 text-sm"><b>Root cause:</b> {lab.debrief.cause}</p>
         <ul className="list-disc pl-5 text-sm">{lab.debrief.fix.map((f) => <li key={f}>{f}</li>)}</ul>
       </section>}
     </main>
