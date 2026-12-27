@@ -10,7 +10,7 @@ cd ot-learning-explorer
 npm ci && npm run lab
 ```
 
-Open http://localhost:3000/labs. Five labs: Water (Modbus TCP), Power (DNP3), Factory (PROFINET / EtherNet/IP), Pipeline (OPC UA) and AI copilot prompt injection. Capture the flag, run `firewall enable-dmz`, then read the debrief. Everything is simulated.
+Open http://localhost:3000/labs. 50 labs in five areas (Water, Power, Factory, Pipeline, AI copilot). Lab 1 in each is guided; 2 to 10 are challenges on the same simulated plant. Capture the flag, run `firewall enable-dmz`, then read the debrief.
 
 An interactive learning guide to operational technology (OT), Purdue-inspired architecture, industrial protocols, PLC ladder logic, and OT fundamentals. Built with Next.js, TypeScript, React Flow, and a dark, responsive interface.
 

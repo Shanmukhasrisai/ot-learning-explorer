@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { labsData } from "@/data/labsData";
+import { allLabs } from "@/data/challenges";
 import { act, start, type Result } from "@/server/sessions";
 import { getStore } from "@/server/store";
 
 const reply = ({ status, body }: Result) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const lab = labsData.find((l) => l.id === params.id);
+  const lab = allLabs.find((l) => l.id === params.id);
   if (!lab) return reply({ status: 404, body: { error: "Unknown lab" } });
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return reply({ status: 400, body: { error: "Bad request" } });

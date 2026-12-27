@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { allLabs } from "../src/data/challenges";
 import { POST } from "../src/app/api/labs/[id]/route";
 
 const call = async (id: string, body: object) => {
@@ -52,4 +53,16 @@ test("the firewall is enforced by the server", async () => {
   assert.equal((await call(lab, { action: "firewall", session })).awarded, true);
   assert.equal((await solve(session)).status, 403);
   assert.equal((await call(lab, { action: "firewall", session })).awarded, false);
+});
+test("all 50 labs are solvable and none starts solved", async () => {
+  assert.equal(new Set(allLabs.map((l) => l.id)).size, 50);
+  for (const l of allLabs) {
+    const goal = Object.entries({ [l.goal.reg]: l.goal.value, ...l.goal.requires });
+    assert.ok(goal.some(([k, v]) => l.registers[k].initial !== v), l.id);
+    const send = async (body: object) => (await POST(new Request("http://test", { method: "POST", headers: { "x-forwarded-for": l.id }, body: JSON.stringify(body) }), { params: { id: l.id } })).json();
+    const { session } = await send({ action: "start" });
+    let flag;
+    for (const [reg, value] of goal.reverse()) flag = (await send({ action: "write", session, reg, value })).flag;
+    assert.match(flag ?? "", /^OT\{/, l.id);
+  }
 });
