@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { type LabSector, type Values } from "@/data/labsData";
 import { allLabs } from "@/data/challenges";
 import { lessons } from "@/data/lessons";
-import PlantView from "@/components/PlantView";
+import Plant3D from "@/components/Plant3D";
 import Workbench, { type Entry } from "@/components/Workbench";
 import { loadProgress, saveProgress, type Progress } from "@/data/progress";
 
@@ -129,7 +129,7 @@ function Range({ lab }: { lab: LabSector }) {
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="space-y-3">
-          <PlantView plant={lab.id.replace(/-\d+$/, "")} v={values} fault={alarms.length > 0} dmz={dmz} level={tiles[0].level ?? 0} />
+          <Plant3D lab={lab} v={values} fault={alarms.length > 0} dmz={dmz} level={tiles[0].level ?? 0} />
           <div className="grid gap-3 sm:grid-cols-2">
             {tiles.map((t) => <div key={t.label} className={`${card} ${t.alarm ? "!border-red-500" : ""}`}>
               <div className="text-xs uppercase text-slate-500">{t.label}</div>
